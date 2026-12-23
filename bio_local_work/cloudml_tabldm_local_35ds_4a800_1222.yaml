@@ -1,0 +1,70 @@
+# CloudML custom_train job: TabBench-Bio tabldm_local evaluation
+# 35 datasets (26 classification + 9 regression) at the reference cell cap_10000_n100,
+# 4x A800-80G on queue v-exp, 4 GPU workers pulling from a shared (seed, dataset) queue
+# (heaviest first, dynamic rebalancing) instead of fixed i % n_gpus shards.
+# Baseline for the merge/leaderboard: merged TabLDM v2 full results (same splits,
+# verified ground-truth hashes for these 35 datasets).
+jobName: "tabbench-bio-tabldm-local-35ds-4a800-1222"
+description: "TabBench-Bio bio_local_work/run_tabldm_local.sh evaluation of local TabLDM v2 (tabldm_local) on 35 split-compatible datasets at cap_10000_n100, 4x A800-80G (v-exp), 4 shards, merged against merged_tabldm_v2_full"
+accessType: "PRIVATE"
+imageConfig:
+  imageUrl: "micr.cloud.mioffice.cn/cloud-ml/devsave:3064851-wh17_01"
+  imageCommand: |
+    set -e
+    export PYTHONUNBUFFERED=1
+    nvidia-smi
+    bash /mnt/ai-car-miks/wanghong17/model_eval/TabBench-Bio/bio_local_work/run_tabldm_local.sh all
+    echo "=== OUTPUT ==="
+    ls -la /mnt/ai-car-miks/wanghong17/model_eval_result/tabbench-bio/test_first1222/outputs/tabldm_local_4a800_35ds_1222 || true
+    echo "=== LEADERBOARD ==="
+    cat /mnt/ai-car-miks/wanghong17/model_eval_result/tabbench-bio/test_first1222/outputs/tabldm_local_4a800_35ds_1222/leaderboard_summary.txt || true
+queueId: "17654"
+priority: 5
+framework: "pytorch"
+resourceConfigs:
+  - nodeRole: "worker"
+    nodeNumber: 1
+    perNodeResourceSpec:
+      resourcePriority: "GUARANTEED_PUBLIC"
+      resourceName: "cloudml.ng1a800-8-8.14-106"
+      resourceNumber: 4
+juiceFsMountConfigs:
+  - volume: "ai-car-miks"
+    subPath: "/"
+    juiceFsCluster: "tj5-common"
+    mountPath: "/mnt/ai-car-miks"
+    readOnly: false
+envConfigs:
+  - key: "CELL"
+    value: "cap_10000_n100"
+  - key: "TASK"
+    value: "overall"
+  - key: "DEVICE"
+    value: "gpu"
+  - key: "THREADS"
+    value: "3"
+  - key: "N_GPUS"
+    value: "4"
+  - key: "SAVE_NAME"
+    value: "tabldm_local_4a800_35ds_1222"
+  - key: "SAVE_ROOT"
+    value: "/mnt/ai-car-miks/wanghong17/model_eval_result/tabbench-bio/test_first1222/outputs"
+  - key: "BASELINE_SQLITE"
+    value: "/mnt/ai-car-miks/wanghong17/opensource/benchmark_down/TabBench-Bio/benchmark3.0/merged_tabldm_v2_full/results.sqlite"
+  - key: "DATASETS"
+    value: "OpenML-1138,TCGA-BRCA-Histology,OpenML-1458,FusionAI-NTv2-GeneFusion,local-DeepLoc2-Fungi-ESM2,OpenML-1137,OpenML-1140,MGYS00005384,MGYS00005285-T2D,MGYS00006282,MGYS00002425,MGYS00005381,MGYS00001255,gut-cirrhosis,GEO-GSE42861-Methylation-RA,GEO-GSE147221-Methylation-Schizophrenia,MoleculeNet-Tox21-SR-MMP,MoleculeNet-Tox21-NR-AhR,GEO-GSE10893,TCGA-HNSC-Grade,local-BRCA_Evo2-VEP,OpenML-1083,OpenML-1106,OpenML-1084,OpenML-1088,GEO-GSE50660-Methylation-Smoking,local-PEER-BetaLactamase-ESM2,OpenML-430,GEO-GSE40279-Methylation-Age,gp-maize-FT,gp-rice-FT,gp-soy-YLD,gp-switchgrass-HT,CHEMBL206,CHEMBL2034"
+retryConfig:
+  enableRetry: true
+  maxRetryTimes: 1
+  policySets:
+    - "JobFailed"
+alertConfig:
+  enableAlert: true
+  alertItems:
+    - alertConditions:
+        - "FAILED"
+        - "SUCCEED"
+      alertLevel: P2
+      alertReceivers:
+        persons:
+          - "wanghong17"
